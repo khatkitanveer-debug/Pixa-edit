@@ -1,4 +1,4 @@
-/* SHIVAM PIXA — editor.js
+/* Pixa — editor.js
    Picasa-style edit view: Basic Fixes | Tuning | Paint | Select
    v3.25.5: the Effects TAB is removed (user request — 'hume effect ki
    zaroorat nahi, remove kar do'). fx.js stays: it renders every canvas op
@@ -63,8 +63,8 @@
            so an update can never be missed, dismissed into nowhere or left
            stuck again.
    v3.20.0: (desktop) the Desktop Edition — a "Desktop App" button + Help →
-           "Get Desktop App (Windows)" download the SHIVAM-PIXA-Setup.zip:
-           one "Install SHIVAM PIXA" click creates a real Windows app — its
+           "Get Desktop App (Windows)" download the Pixa-Setup.zip:
+           one "Install Pixa" click creates a real Windows app — its
            own window (no browser tab, no Chrome), Desktop + Start Menu
            shortcuts with the app icon, an isolated profile, and Android-
            style updates: the app keeps checking under Help, shows the new

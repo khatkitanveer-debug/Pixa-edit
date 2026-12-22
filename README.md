@@ -33,6 +33,12 @@ Live dev/test ke liye: `npm run dev`
 v1.0 me editing ke saare features offline chalte hain. Drive sync (phone ↔ PC
 photo sync) agle phase me — pura plan: `docs/CLOUD-SYNC-PORT.md`.
 
+## Site / backend — Cloudflare Pages
+
+App ki web copy (PWA), share page aur update-check file **Cloudflare Pages**
+par host hongi — GitHub sirf code ke liye. Pura bundle ready hai:
+`cloudflare/site/` (drag-drop upload). Steps: `cloudflare/README-CLOUDFLARE.md`.
+
 ## Docs
 
 - `docs/PUSH-SETUP.md` — SSH key setup + GitHub pe push (step by step)
@@ -48,4 +54,5 @@ src-tauri/          <- Rust engine (Tauri v2 shell)
   src/lib.rs        <- app builder
   tauri.conf.json   <- window, bundling, version config
   icons/            <- app icons (32/128/256/ico)
+cloudflare/         <- site bundle + guide (Cloudflare Pages deploy)
 ```

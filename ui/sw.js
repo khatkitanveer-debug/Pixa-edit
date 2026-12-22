@@ -1,14 +1,14 @@
-/* SHIVAM PIXA — Service Worker
+/* Pixa — Service Worker
    Update rule: a new version INSTALLS and then WAITS — the page shows the
    "new version ready" banner and restarts (user click or 9s auto-apply).
    Only then SKIP_WAITING activates it and the page reloads once. The new
    version never activates silently behind the user's back. */
 
 const VERSION = 'v3.39.0';
-const CACHE = `shivam-pixa-${VERSION}`;
+const CACHE = `pixa-${VERSION}`;
 /* photos arriving from the Android "Share → PIXA" share target land here
    first; the page picks them up (see receiveShared in index.html) */
-const SHARE_CACHE = 'shivam-pixa-shared-v1';
+const SHARE_CACHE = 'pixa-shared-v1';
 const ASSETS = [
   './',
   './index.html',

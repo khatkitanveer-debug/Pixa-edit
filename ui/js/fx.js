@@ -1,4 +1,4 @@
-/* SHIVAM PIXA — fx.js
+/* Pixa — fx.js
    Non-destructive render engine: original photo + ops list + tuning adjustments
    -> renders at any resolution (small preview, full-res on Save).
    v3.4.0: renderOps/applyAdjTo split (slider drags redraw only 1 pass),

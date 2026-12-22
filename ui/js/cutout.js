@@ -1,4 +1,4 @@
-/* SHIVAM PIXA — cutout.js (v3.21.0)
+/* Pixa — cutout.js (v3.21.0)
    Cutout — professional Remove-Background engine for product photos.
 
    How it stays professional (nothing of the product is ever cut blindly):

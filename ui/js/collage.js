@@ -1,4 +1,4 @@
-/* SHIVAM PIXA — collage.js  (v3.19.0 "PicasaCollage" DOM engine)
+/* Pixa — collage.js  (v3.19.0 "PicasaCollage" DOM engine)
    100% Google Picasa 3 authentic collage engine — the user's reference
    prototype, integrated 1:1: every photo is a REAL DOM element (absolute
    positioned, CSS transform rotate+scale), Picasa's center round wheel +

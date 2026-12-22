@@ -1,4 +1,4 @@
-/* SHIVAM PIXA — bgstudio.js (v3.22.0)
+/* Pixa — bgstudio.js (v3.22.0)
    Background Studio — professional product backdrops, rendered on-device.
 
    Why it exists: marketplace product photos need a professional background,
