@@ -1,5 +1,5 @@
 {
   "desktopVersion": "1.0.0",
-  "notes": "Pixa desktop (Rust/Tauri v2) — naya build. Deploy ke baad niche wala downloadUrl apne pages.dev address se badal do aur Pixa-Setup.exe bhi isi site par upload kar do.",
-  "downloadUrl": "https://REPLACE-AFTER-DEPLOY.pages.dev/Pixa-Setup.exe"
+  "downloadUrl": "https://khatkitanveer-debug.github.io/Pixa-edit/Pixa-Setup.zip",
+  "notes": "Pixa Desktop — apni window, apna icon, offline app. Setup ek baar chalao, app har push par khud update hota rehta hai (Help → Install Update)."
 }
