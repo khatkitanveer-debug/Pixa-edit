@@ -808,7 +808,7 @@
   }
 
   /* ================= manifest (pull / push / merge) ================= */
-  const emptyManifest = () => ({ rev: 0, updated: nowIso(), settings: {}, photos: [] });
+  const emptyManifest = () => ({ rev: 0, updated: nowIso(), settings: {}, photos: [], collages: [] });
 
   async function pullManifest() {
     if (!C.manifestId) return null;
@@ -864,6 +864,127 @@
     cx.fillRect(0, 0, c.width, c.height);
     cx.globalCompositeOperation = 'source-over';
     return await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.75));
+  }
+
+  /* ================= collages sync (v3.41.0) =================
+     A saved collage record is self-contained: layout snapshot + the result
+     blob + the source photo blobs (+ optional bgBlob). One JSON file per
+     collage on Drive (blobs inlined as data URLs), so the other PC reopens
+     the collage even if it never had the source photos. m.collages[] mirrors
+     the photos[] schema: { cid, name, fileId, size, updated, deleted? } —
+     deletions follow the same last-writer-wins rule as photo edits. */
+  const B64T = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  async function blobToB64(b) {
+    const u8 = new Uint8Array(await new Response(b).arrayBuffer());
+    let s = '';
+    for (let i = 0; i < u8.length; i += 3) {
+      const b0 = u8[i], b1 = u8[i + 1], b2 = u8[i + 2];
+      s += B64T[b0 >> 2] + B64T[((b0 & 3) << 4) | ((b1 === undefined ? 0 : b1) >> 4)]
+         + (b1 === undefined ? '=' : B64T[((b1 & 15) << 2) | ((b2 === undefined ? 0 : b2) >> 6)])
+         + (b2 === undefined ? '=' : B64T[b2 & 63]);
+    }
+    return 'data:' + (b.type || 'application/octet-stream') + ';base64,' + s;
+  }
+  function b64ToBlob(u) {
+    const i = u.indexOf(','), meta = u.slice(5, i), body = u.slice(i + 1).replace(/[^A-Za-z0-9+/=]/g, '');
+    const clean = body.replace(/=+$/, '');
+    const out = new Uint8Array(Math.floor(clean.length * 3 / 4));
+    let o = 0, acc = 0, bits = 0;
+    for (let k = 0; k < clean.length; k++) {
+      acc = (acc << 6) | B64T.indexOf(clean[k]); bits += 6;
+      if (bits >= 8) { bits -= 8; out[o++] = (acc >> bits) & 0xff; }
+    }
+    return new Blob([out.subarray(0, o)], { type: meta.split(';')[0] || 'application/octet-stream' });
+  }
+  async function serializeCollage(rec) {
+    const conv = async (v) => {
+      if (v instanceof Blob) return await blobToB64(v);
+      if (Array.isArray(v)) return await Promise.all(v.map(conv));
+      if (v && typeof v === 'object') {
+        const o = {};
+        for (const k of Object.keys(v)) o[k] = await conv(v[k]);
+        return o;
+      }
+      return v;
+    };
+    const out = {};
+    for (const k of Object.keys(rec)) out[k] = await conv(rec[k]);
+    return JSON.stringify(out);
+  }
+  async function deserializeCollage(txt) {
+    const o = JSON.parse(txt);
+    const conv = async (v) => {
+      if (typeof v === 'string' && v.slice(0, 5) === 'data:') return b64ToBlob(v);
+      if (Array.isArray(v)) return await Promise.all(v.map(conv));
+      if (v && typeof v === 'object') {
+        const o2 = {};
+        for (const k of Object.keys(v)) o2[k] = await conv(v[k]);
+        return o2;
+      }
+      return v;
+    };
+    const rec = {};
+    for (const k of Object.keys(o)) rec[k] = await conv(o[k]);
+    return rec;
+  }
+  /* push side: upload collage records that are new or edited here.
+     v3.41.0: one failing collage never stops the photo backup — the record
+     simply retries on the next cycle. */
+  async function syncCollages(m) {
+    let recs;
+    try { recs = (await idbGetAll('collages')) || []; } catch (e) { return; }
+    if (!m.collages) m.collages = [];
+    const byCid = new Map(m.collages.map((c) => [c.cid, c]));
+    for (const rec of recs) {
+      if (!rec || !rec.id || !rec.blob) continue;
+      const e = byCid.get(rec.id);
+      if (e && (new Date(rec.ts || 0).toISOString()) <= (e.updated || '')) continue;
+      try {
+        const payload = new Blob([await serializeCollage(rec)], { type: 'application/json' });
+        const name = rec.name || 'Collage.jpg';
+        if (e && e.fileId) {
+          const ct = await updateMedia(e.fileId, payload);
+          e.updated = ct; e.size = payload.size; e.name = name; e.deleted = false;
+        } else {
+          const up = await uploadNew(payload, `pixa-collage-${rec.id}.json`, { pixa: 'collage' });
+          m.collages.push({ cid: rec.id, name, fileId: up.id, size: payload.size, updated: up.ct });
+        }
+      } catch (err) { /* keep going — next cycle retries this collage */ }
+    }
+  }
+  /* pull side: fetch collage records the other PC created or updated */
+  async function restoreCollages(m) {
+    const list = m.collages || [];
+    if (!list.length) return 0;
+    let recs = [];
+    try { recs = (await idbGetAll('collages')) || []; } catch (e) {}
+    const have = new Map(recs.filter((r) => r && r.id).map((r) => [r.id, r]));
+    let restored = 0;
+    for (const e of list) {
+      try {
+        if (!e || !e.cid) continue;
+        if (e.deleted) {
+          if (have.has(e.cid)) { await idbDel('collages', e.cid); if (P.removeCollageItem) P.removeCollageItem(e.cid); }
+          continue;
+        }
+        const local = have.get(e.cid);
+        if (local) {
+          const lts = new Date(local.ts || 0).toISOString();
+          const cts = local.__cloud ? local.__cloud.updated : '';
+          if ((lts > (cts || '') ? lts : (cts || '')) >= (e.updated || '')) continue;
+        }
+        const r = await authFetch(`${DRIVE}/files/${e.fileId}?alt=media`);
+        if (!r.ok) continue;
+        const rec = await deserializeCollage(await r.text());
+        if (!rec || !rec.blob) continue;
+        rec.id = e.cid; rec.__cloud = { fileId: e.fileId, updated: e.updated };
+        await idbSet('collages', e.cid, rec);
+        if (P.addCollageItem) P.addCollageItem(rec);
+        have.set(e.cid, rec);
+        restored++;
+      } catch (err) { /* one bad collage must not block the rest */ }
+    }
+    return restored;
   }
 
   /* ================= photo blobs (used by grid / editor / export) ================= */
@@ -979,6 +1100,8 @@
     }
     /* settings (sort / zoom) follow the newest save */
     if (m.settings && m.settings.updated) applyRemoteSettings(m.settings);
+    /* v3.41.0: saved collage records from the other PC arrive here too */
+    try { n.collages = (await restoreCollages(m)) || 0; } catch (e) { /* non-fatal */ }
     return n;
   }
 
@@ -1384,6 +1507,8 @@
       const udefs = collectUserDefaults();
       if (udefs.collage) m.settings.collage = udefs.collage;
       if (udefs.text) m.settings.text = udefs.text;
+      /* v3.41.0: saved collage records ride the same backup cycle */
+      try { await syncCollages(m); } catch (e) { /* non-fatal — next cycle retries */ }
       await pushManifest(m);
       C.lastSyncAt = Date.now();
       /* merged-in entries (pushed by the other PC during this cycle) show
@@ -1485,12 +1610,13 @@
       else setStatus_('ok');
       /* v3.27.0: arrivals are no longer silent — the user SEES that the
          other PC's photos / edits / collages just landed */
-      if (n && (n.added || n.edited || n.removed || n.renamed)) {
+      if (n && (n.added || n.edited || n.removed || n.renamed || n.collages)) {
         const bits = [];
         if (n.added) bits.push(`${n.added} new`);
         if (n.edited) bits.push(`${n.edited} updated`);
         if (n.renamed) bits.push(`${n.renamed} renamed`);
         if (n.removed) bits.push(`${n.removed} removed`);
+        if (n.collages) bits.push(`${n.collages} collage${n.collages > 1 ? 's' : ''}`);
         toast(`Cloud sync — ${bits.join(', ')} from your other PC`, 'ok', 3500);
       } else if (manual) toast('Everything is already in sync', 'ok', 2500);
     } catch (e) {
